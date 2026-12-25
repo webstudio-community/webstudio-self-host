@@ -524,6 +524,7 @@ Notes:
 | `REGISTRY_USER` / `REGISTRY_TOKEN` | - | - | Registry write credentials (omit for public images) |
 | `PUBLISH_LOG_RETENTION` | - | `5` | Publish logs kept per domain |
 | `BACKUP_RETENTION` | - | `5` | Published builds kept per project; older ones keep metadata only. `0` = unlimited |
+| `ASSET_TRASH_CLEANUP` | - | `on` | Daily erasure of assets and projects deleted for more than 30 days. `dry-run` only logs what would be erased, `off` disables it |
 | `BUILDER_IMAGE` | - | `ghcr.io/webstudio-community/builder:latest` | Docker image of the builder and the publisher |
 
 ---
@@ -531,3 +532,5 @@ Notes:
 ## Related repositories
 
 - [webstudio-fork](https://github.com/webstudio-community/webstudio-fork): builder with self-hosting patches, publisher (`apps/publisher`), Docker image CI
+
+To contribute, read [CONTRIBUTING.md](./CONTRIBUTING.md).
