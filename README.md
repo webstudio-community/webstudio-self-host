@@ -196,10 +196,7 @@ PUBLISHER_HOST=wstdwork.your-domain.com
 
 # Owner of the instance, see "Authentication"
 ADMIN_EMAIL=you@your-domain.com
-
-# First login: "Login with Secret" button
-DEV_LOGIN=true
-DEV_LOGIN_PASSWORD=a-long-random-password
+ADMIN_PASSWORD=a-long-random-password
 
 # Optional: GitHub OAuth
 # GH_CLIENT_ID=...
@@ -231,7 +228,7 @@ DB migrations run automatically on every restart.
 
 ### Accounts
 
-`ADMIN_EMAIL` is the owner of the instance: every feature, and the **Users and plans** page (`/admin`, in the profile menu) to:
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` are the login of the owner of the instance: every feature, and the **Users and plans** page (`/admin`, in the profile menu) to:
 
 - invite a user and choose their plan; they receive an email to create their password
 - change a plan, send a new password link, disable or enable an account
@@ -246,6 +243,7 @@ A disabled user is logged out at once. Their sites stay online and their project
 
 ```env
 ADMIN_EMAIL=you@your-domain.com
+ADMIN_PASSWORD=a-long-random-password
 SIGNUP_MODE=closed
 
 SMTP_HOST=smtp.your-provider.com
@@ -254,26 +252,18 @@ SMTP_USER=...
 SMTP_PASSWORD=...
 ```
 
+To change the admin password, change `ADMIN_PASSWORD` and redeploy; it cannot be reset by email, and sessions already open stay open.
+
 Emails are sent from `ADMIN_EMAIL` unless `SMTP_FROM` is set; the SMTP provider must allow that sender. Without SMTP, `/admin` shows each link so that you can pass it on yourself; password resets and email sign-ups are then unavailable.
 
 Every login mode needs `DEPLOYMENT_URL`: the app refuses to start on an empty value. Coolify sets it from `SERVICE_URL_APP`; with plain Compose, set it in `.env`.
-
-### First login: secret login
-
-`DEV_LOGIN=true` adds a **Login with Secret** button that opens the `ADMIN_EMAIL` account, and no other. Use it for the first login, or when email is down.
-
-```env
-DEV_LOGIN=true
-DEV_LOGIN_PASSWORD=a-long-random-password
-```
-
-Without `DEV_LOGIN_PASSWORD`, the password is `AUTH_SECRET`, which also signs the sessions: set a dedicated one.
 
 ### Updating an existing instance
 
 - Existing users keep their account, projects and plan. A plan granted by the former `USER_PLAN` is marked *legacy* in `/admin`.
 - New OAuth users are refused until you invite them or set `SIGNUP_MODE=open`.
-- Without `ADMIN_EMAIL`, `DEV_LOGIN_EMAIL` is the admin while `DEV_LOGIN=true`. The secret login no longer opens other accounts.
+- The "Login with Secret" button is gone. With `DEV_LOGIN=true`, `DEV_LOGIN_EMAIL` and `AUTH_SECRET` still work as the admin email and password until you set `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Then remove the `DEV_LOGIN*` variables.
+- If you logged in with several emails through the secret login, only the admin keeps access that way: send the others a password link from `/admin`.
 - `USER_PLAN` is ignored once there is an admin.
 
 ### GitHub OAuth
@@ -484,10 +474,9 @@ Notes:
 | `PGRST_JWT_SECRET` | ✅ | - | Secret for PostgREST JWT auth (≥ 64 chars) |
 | `AUTH_SECRET` | ✅ | - | Session cookie signing secret |
 | `APP_FQDN` | ✅ (Coolify) | - | Builder public domain (e.g. `webstudio.your-domain.com`) |
-| `ADMIN_EMAIL` | ✅ | `DEV_LOGIN_EMAIL` with `DEV_LOGIN` | Owner of the instance: every feature and `/admin` |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | ✅ | - | Login of the owner of the instance: every feature and `/admin` |
 | `SIGNUP_MODE` | - | `closed` | `closed` = admin and invited users only; `open` = anyone can sign up on the Free plan |
-| `DEV_LOGIN` | - | - | `true` = "Login with Secret" button, for the admin account only |
-| `DEV_LOGIN_PASSWORD` | - | `AUTH_SECRET` | Password of the secret login |
+| `DEV_LOGIN` / `DEV_LOGIN_EMAIL` | - | - | Deprecated: replaced by `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` | - | port `587` | Mail server for invitations and password resets |
 | `SMTP_FROM` | - | `ADMIN_EMAIL` | Sender of these emails |
 | `GH_CLIENT_ID` / `GH_CLIENT_SECRET` | - | - | GitHub OAuth |
