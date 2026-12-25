@@ -295,7 +295,7 @@ GOOGLE_CLIENT_SECRET=your-client-secret
 
 ### Testing locally over plain HTTP
 
-Session cookies use the `__Host-` prefix, which requires HTTPS. If you're running `docker-compose.yml` on your own machine (`http://localhost`, no reverse proxy/TLS in front), browsers silently refuse to set these cookies — both dev login and OAuth fail (OAuth shows "Missing state on session"). To test locally over plain HTTP, set in `.env`:
+Session cookies use the `__Host-` prefix, which requires HTTPS. If you're running `docker-compose.yml` on your own machine (`http://localhost`, no reverse proxy/TLS in front), browsers silently refuse to set these cookies — every login fails (OAuth shows "Missing state on session"). To test locally over plain HTTP, set in `.env`:
 
 ```env
 DEPLOYMENT_ENVIRONMENT=development
