@@ -16,9 +16,11 @@ Branch from `main`, open the PR against `main`.
 
 ## Pitfalls
 
-- Startup order: `db → db-setup → migrate → app`; `db-setup` grants `anon` on
-  tables that already exist, so the `depends_on` order matters.
-- `migrate` uses the builder image (it ships the Prisma schema).
+- `app` and `publisher` run the same image. Keep them in separate containers:
+  the publisher is root and may mount the Docker socket, the builder is public.
+- The builder's entrypoint runs the migrations, then grants `anon` its rights
+  and reloads PostgREST's schema cache.
+- `minio` creates the assets bucket in the background of its own entrypoint.
 - `DEPLOYMENT_URL` is required even with dev login: the app refuses to start on
   an empty value.
 - `__Host-` cookies need HTTPS; local plain-HTTP testing needs the three

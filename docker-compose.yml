@@ -4,10 +4,20 @@ services:
     image: pgsty/silo:RELEASE.2026-10-18T00-00-00Z
     # amd64+arm64 digest: sha256:2636fc4155d9a7e41ff58cdb65ddd13ba9304e67184e13c25bc5cb34016269d7
     restart: always
-    command: server /data --console-address ":9001"
+    # Creates the assets bucket once the server answers.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        (
+          until mc alias set local http://127.0.0.1:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do sleep 1; done
+          mc mb --ignore-existing "local/$$S3_BUCKET"
+          mc anonymous set download "local/$$S3_BUCKET"
+        ) &
+        exec /usr/bin/docker-entrypoint.sh server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+      S3_BUCKET: ${S3_BUCKET:-webstudio-assets}
     volumes:
       - minio-data:/data
     ports:
@@ -18,25 +28,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-  minio-init:
-    # Same image as the server: ships mc, curl and a shell.
-    image: pgsty/silo:RELEASE.2026-10-18T00-00-00Z
-    restart: "no"
-    depends_on:
-      minio:
-        condition: service_healthy
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
-      S3_BUCKET: ${S3_BUCKET:-webstudio-assets}
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD
-        mc mb --ignore-existing local/$$S3_BUCKET
-        mc anonymous set download local/$$S3_BUCKET
-        echo 'Bucket ready.'
   db:
     image: postgres:15-alpine
     restart: always
@@ -59,49 +50,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
     environment:
       PGRST_DB_URI: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/webstudio
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: ${PGRST_JWT_SECRET}
       PGRST_DB_SCHEMAS: public
-  # Grants "anon" access to tables created before the init SQL's DEFAULT PRIVILEGES.
-  db-setup:
-    image: postgres:15-alpine
-    restart: "no"
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        psql "postgresql://postgres:$$POSTGRES_PASSWORD@db:5432/webstudio" \
-          -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF; END \$\$;" \
-          -c "GRANT USAGE ON SCHEMA public TO anon;" \
-          -c "GRANT ALL ON ALL TABLES IN SCHEMA public TO anon;" \
-          -c "GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon;" \
-          -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon;" \
-          -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon;"
-  migrate:
-    image: ${BUILDER_IMAGE:-ghcr.io/webstudio-community/builder:latest}
-    restart: "no"
-    depends_on:
-      db-setup:
-        condition: service_completed_successfully
-    entrypoint:
-      - /prisma/node_modules/.bin/prisma
-      - migrate
-      - deploy
-      - --schema=/app/prisma/schema.prisma
-    environment:
-      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/webstudio
-      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/webstudio
   # 4000: build API (internal). 4001: proxy serving every published site.
   publisher:
-    image: ${PUBLISHER_IMAGE:-ghcr.io/webstudio-community/webstudio-publisher:latest}
+    image: ${BUILDER_IMAGE:-ghcr.io/webstudio-community/builder:latest}
+    command: publisher
+    # Writes to the volumes and to docker.sock.
+    user: root
     restart: always
     depends_on:
       app:
@@ -135,10 +94,12 @@ services:
     image: ${BUILDER_IMAGE:-ghcr.io/webstudio-community/builder:latest}
     restart: always
     depends_on:
-      migrate:
-        condition: service_completed_successfully
-      minio-init:
-        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      postgrest:
+        condition: service_started
+      minio:
+        condition: service_healthy
     ports:
       - "3000:3000"
     healthcheck:
