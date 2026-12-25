@@ -194,13 +194,14 @@ APP_FQDN=webstudio.your-domain.com
 # Published sites domain suffix (must match the nginx Traefik label)
 PUBLISHER_HOST=wstdwork.your-domain.com
 
-# How users log in — choose one:
+# Owner of the instance, see "Authentication"
+ADMIN_EMAIL=you@your-domain.com
 
-# Option A: simple password login (password = AUTH_SECRET value, shown in Coolify)
+# First login: "Login with Secret" button
 DEV_LOGIN=true
-DEV_LOGIN_EMAIL=admin@example.com
+DEV_LOGIN_PASSWORD=a-long-random-password
 
-# Option B: GitHub OAuth
+# Optional: GitHub OAuth
 # GH_CLIENT_ID=...
 # GH_CLIENT_SECRET=...
 # Note: DEPLOYMENT_URL is automatically set from SERVICE_URL_APP by the compose file
@@ -228,42 +229,74 @@ DB migrations run automatically on every restart.
 
 ## Authentication
 
-Three login modes are available. Choose one and set the corresponding variables.
+### Accounts
 
-### Option A: Simple password login (default)
+`ADMIN_EMAIL` is the owner of the instance: every feature, and the **Users and plans** page (`/admin`, in the profile menu) to:
 
-No external provider needed. Set in `.env` (plain Compose) or Coolify environment:
+- invite a user and choose their plan; they receive an email to create their password
+- change a plan, send a new password link, disable or enable an account
+- edit the features and limits of the Free, Pro and Team plans
+
+`SIGNUP_MODE` decides who else can log in, with a password or OAuth:
+
+- `closed` (default): only the admin and invited users
+- `open`: anyone can create an account on the login page, on the Free plan
+
+A disabled user is logged out at once. Their sites stay online and their project share links keep working.
 
 ```env
-DEV_LOGIN=true
-DEV_LOGIN_EMAIL=admin@example.com
+ADMIN_EMAIL=you@your-domain.com
+SIGNUP_MODE=closed
+
+SMTP_HOST=smtp.your-provider.com
+SMTP_PORT=587
+SMTP_USER=...
+SMTP_PASSWORD=...
 ```
 
-The password is the value of `AUTH_SECRET` (visible in Coolify under the service's environment variables).
+Emails are sent from `ADMIN_EMAIL` unless `SMTP_FROM` is set; the SMTP provider must allow that sender. Without SMTP, `/admin` shows each link so that you can pass it on yourself; password resets and email sign-ups are then unavailable.
 
 Every login mode needs `DEPLOYMENT_URL`: the app refuses to start on an empty value. Coolify sets it from `SERVICE_URL_APP`; with plain Compose, set it in `.env`.
 
-### Option B: GitHub OAuth
+### First login: secret login
+
+`DEV_LOGIN=true` adds a **Login with Secret** button that opens the `ADMIN_EMAIL` account, and no other. Use it for the first login, or when email is down.
+
+```env
+DEV_LOGIN=true
+DEV_LOGIN_PASSWORD=a-long-random-password
+```
+
+Without `DEV_LOGIN_PASSWORD`, the password is `AUTH_SECRET`, which also signs the sessions: set a dedicated one.
+
+### Updating an existing instance
+
+- Existing users keep their account, projects and plan. A plan granted by the former `USER_PLAN` is marked *legacy* in `/admin`.
+- New OAuth users are refused until you invite them or set `SIGNUP_MODE=open`.
+- Without `ADMIN_EMAIL`, `DEV_LOGIN_EMAIL` is the admin while `DEV_LOGIN=true`. The secret login no longer opens other accounts.
+- `USER_PLAN` is ignored once there is an admin.
+
+### GitHub OAuth
 
 1. Go to **github.com → Settings → Developer Settings → OAuth Apps → New OAuth App**
 2. Fill in:
    - **Homepage URL**: `https://webstudio.your-domain.com`
    - **Authorization callback URL**: `https://webstudio.your-domain.com/auth/github/callback`
 3. Copy the **Client ID** and generate a **Client Secret**
-4. Remove `DEV_LOGIN` from your env, then add:
+4. Add to your env:
 
 ```env
 GH_CLIENT_ID=your-client-id
 GH_CLIENT_SECRET=your-client-secret
 ```
 
-### Option C: Google OAuth
+### Google OAuth
 
 1. Go to **console.cloud.google.com → APIs & Services → Credentials → Create OAuth 2.0 Client ID**
 2. Application type: **Web application**
 3. Under **Authorized redirect URIs**, add: `https://webstudio.your-domain.com/auth/google/callback`
 4. Copy the **Client ID** and **Client Secret**
-5. Remove `DEV_LOGIN` from your env, then add:
+5. Add to your env:
 
 ```env
 GOOGLE_CLIENT_ID=your-client-id
@@ -451,8 +484,12 @@ Notes:
 | `PGRST_JWT_SECRET` | ✅ | - | Secret for PostgREST JWT auth (≥ 64 chars) |
 | `AUTH_SECRET` | ✅ | - | Session cookie signing secret |
 | `APP_FQDN` | ✅ (Coolify) | - | Builder public domain (e.g. `webstudio.your-domain.com`) |
-| `DEV_LOGIN` | - | - | `true` = password login using `AUTH_SECRET` as the password. |
-| `DEV_LOGIN_EMAIL` | - | `admin@example.com` | Email used for dev login |
+| `ADMIN_EMAIL` | ✅ | `DEV_LOGIN_EMAIL` with `DEV_LOGIN` | Owner of the instance: every feature and `/admin` |
+| `SIGNUP_MODE` | - | `closed` | `closed` = admin and invited users only; `open` = anyone can sign up on the Free plan |
+| `DEV_LOGIN` | - | - | `true` = "Login with Secret" button, for the admin account only |
+| `DEV_LOGIN_PASSWORD` | - | `AUTH_SECRET` | Password of the secret login |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` | - | port `587` | Mail server for invitations and password resets |
+| `SMTP_FROM` | - | `ADMIN_EMAIL` | Sender of these emails |
 | `GH_CLIENT_ID` / `GH_CLIENT_SECRET` | - | - | GitHub OAuth |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | - | - | Google OAuth |
 | `DEPLOYMENT_URL` | ✅ | - | Builder's public URL with protocol (e.g. `https://webstudio.your-domain.com`). Required in production for all login modes. Auto-set from `SERVICE_URL_APP` in Coolify. |
@@ -464,7 +501,7 @@ Notes:
 | `TRPC_SERVER_API_TOKEN` | - | - | Service token shared between builder and publisher |
 | `SELF_HOSTED_PUBLISHER_URL` | - | `http://publisher:4000` | Internal publisher URL |
 | `FEATURES` | - | `*` | Feature flags (`*` = all enabled) |
-| `USER_PLAN` | - | `pro` | Plan level for all users |
+| `USER_PLAN` | - | `Pro` | Deprecated: ignored once there is an admin, use `/admin` |
 | `MAX_ASSETS_PER_PROJECT` | - | `50` | Asset upload limit per project |
 | `S3_ENDPOINT` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` / `S3_BUCKET` | - | MinIO defaults | S3-compatible storage |
 | `ENTRI_APPLICATION_ID` / `ENTRI_SECRET` | - | - | Entri automatic DNS setup (optional) |
