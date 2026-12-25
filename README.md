@@ -12,14 +12,11 @@ This repo provides two compose files:
 
 | Service | Role |
 |---------|------|
-| `app` | Webstudio builder (Remix app) |
+| `app` | Webstudio builder (Remix app); runs the DB migrations when it starts |
+| `publisher` | Builds sites on Publish and serves or ships them (same image as `app`) |
 | `db` | PostgreSQL 15 |
-| `db-setup` | Grants PostgREST permissions on DB tables (runs once) |
 | `postgrest` | PostgREST (REST API over the DB) |
-| `migrate` | Runs Prisma migrations on startup |
 | `minio` | S3-compatible object storage for assets |
-| `nginx` | Serves published static sites |
-| `publisher` | Builds sites on Publish and serves or ships them |
 
 ---
 
@@ -77,7 +74,7 @@ The setup uses **three domain scopes**, each with its own wildcard:
 |--------|---------|---------|
 | `webstudio.your-domain.com` | Main builder UI | `app` (Coolify-managed) |
 | `*.webstudio.your-domain.com` | Canvas preview iframes (one per project) | `app` (Traefik label) |
-| `*.wstdwork.your-domain.com` | Published static sites | `nginx` (Traefik label) |
+| `*.wstdwork.your-domain.com` | Published sites | `publisher` (Traefik label) |
 
 The first domain is configured via Coolify's UI. The other two require **Traefik labels** in the compose file. Coolify routes based on these labels but does not manage them through its UI.
 
@@ -159,7 +156,7 @@ your actual values before deploying.
 - "traefik.http.routers.ws-canvas.tls.domains[0].sans=webstudio.your-domain.com"
 ```
 
-**In the `nginx` service**, replace `wstdwork.example.com` with your publish domain
+**In the `publisher` service**, replace `wstdwork.example.com` with your publish domain
 (must match `PUBLISHER_HOST`):
 
 ```yaml
@@ -191,7 +188,7 @@ Set these manually in the Coolify environment:
 # Builder domain (used to construct canvas iframe URLs)
 APP_FQDN=webstudio.your-domain.com
 
-# Published sites domain suffix (must match the nginx Traefik label)
+# Published sites domain suffix (must match the publisher Traefik label)
 PUBLISHER_HOST=wstdwork.your-domain.com
 
 # Owner of the instance, see "Authentication"
@@ -221,6 +218,34 @@ docker compose up -d
 ```
 
 DB migrations run automatically on every restart.
+
+### Moving to the single-image compose file
+
+Older compose files have 8 services and a separate `webstudio-publisher` image. They keep working until the end of March 2027; after that, this image stops being updated and may no longer match newer builders.
+
+The new file has 5 services. Your data stays in the same volumes: database, assets and published sites. The builder and the published sites are down while the containers restart.
+
+**1. Back up the database**
+
+```bash
+docker compose exec -T db pg_dump -U postgres webstudio > webstudio.sql
+```
+
+**2. Replace the compose file.** Carry over your own changes: domains in the Traefik labels, ports, the `/var/run/docker.sock` mount of the `publisher` service (needed for SSR). If you pinned `BUILDER_IMAGE`, set it to a release that includes the publisher. `PUBLISHER_IMAGE` is no longer used.
+
+**3. Restart**
+
+```bash
+# Docker Compose
+docker compose pull
+docker compose up -d --remove-orphans
+
+# Coolify: paste the new file in the UI, then click "Redeploy"
+```
+
+`--remove-orphans` deletes the containers of the three removed services (`minio-init`, `db-setup`, `migrate`).
+
+To go back, restore the previous compose file. If a newer builder also ran new migrations, restore the backup too.
 
 ---
 
@@ -347,7 +372,7 @@ The **Publish** panel has two selectors (shown when `PUBLISHER_HOST` is set), re
 
 | Rendering | Hosting | What it does | Served by |
 |-----------|---------|--------------|-----------|
-| Static / Dynamic | **This Webstudio instance** | served locally: static files, or a `docker run` container | publisher proxy / `nginx` |
+| Static / Dynamic | **This Webstudio instance** | served locally: static files, or a `docker run` container | `publisher` |
 | Static | **Cloudflare Pages** | `wrangler pages deploy` (needs `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` on the publisher) | Cloudflare |
 | Static | **Remote server (SSH)** | prerenders, then `rsync` to a server you own | your server |
 | Static / Dynamic | **Coolify (remote)** | builds an image, pushes it to a registry, then triggers a deploy webhook | your (or a client's) Coolify |
@@ -499,12 +524,10 @@ Notes:
 | `REGISTRY_USER` / `REGISTRY_TOKEN` | - | - | Registry write credentials (omit for public images) |
 | `PUBLISH_LOG_RETENTION` | - | `5` | Publish logs kept per domain |
 | `BACKUP_RETENTION` | - | `5` | Published builds kept per project; older ones keep metadata only. `0` = unlimited |
-| `BUILDER_IMAGE` | - | `ghcr.io/webstudio-community/builder:latest` | Builder Docker image |
-| `PUBLISHER_IMAGE` | - | `ghcr.io/webstudio-community/webstudio-publisher:latest` | Publisher Docker image |
+| `BUILDER_IMAGE` | - | `ghcr.io/webstudio-community/builder:latest` | Docker image of the builder and the publisher |
 
 ---
 
 ## Related repositories
 
-- [webstudio-fork](https://github.com/webstudio-community/webstudio-fork): builder with self-hosting patches, Docker image CI
-- [webstudio-publisher](https://github.com/webstudio-community/webstudio-publisher): publisher service source and Docker image CI
+- [webstudio-fork](https://github.com/webstudio-community/webstudio-fork): builder with self-hosting patches, publisher (`apps/publisher`), Docker image CI
