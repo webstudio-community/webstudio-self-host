@@ -499,6 +499,7 @@ Notes:
 | `REGISTRY_USER` / `REGISTRY_TOKEN` | - | - | Registry write credentials (omit for public images) |
 | `PUBLISH_LOG_RETENTION` | - | `5` | Publish logs kept per domain |
 | `BACKUP_RETENTION` | - | `5` | Published builds kept per project; older ones keep metadata only. `0` = unlimited |
+| `ASSET_TRASH_CLEANUP` | - | `on` | Daily erasure of assets and projects deleted for more than 30 days. `dry-run` only logs what would be erased, `off` disables it |
 | `BUILDER_IMAGE` | - | `ghcr.io/webstudio-community/builder:latest` | Builder Docker image |
 | `PUBLISHER_IMAGE` | - | `ghcr.io/webstudio-community/webstudio-publisher:latest` | Publisher Docker image |
 
