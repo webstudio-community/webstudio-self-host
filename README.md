@@ -443,6 +443,19 @@ Each publish: `docker build` → `docker push ${REGISTRY_URL}/ws-<slug>:latest` 
 
 ---
 
+## Marketplace
+
+Each instance has its own marketplace of sections, pages and integrations.
+
+- **Offer a project**: in the project settings, under *Marketplace*, fill in the product and choose who it is available to. *This instance* is immediate; *Everyone* needs `MARKETPLACE_SHARING=public` and the approval of the admin in `/admin`. Choose the pages to offer in the settings of each page, then publish the project.
+- **Use the templates of another instance**: add its address in the *Marketplace* panel of the builder. The admin can add instances for everyone in `/admin`. The other instance must run with `MARKETPLACE_SHARING=public`.
+
+With `public`, anyone can read the offered pages of approved projects, without an account. Pages whose requests or variables look like they contain credentials are refused, but this check cannot find everything: review a project before you approve it.
+
+Templates can contain code that runs in the builder: only follow instances you trust.
+
+---
+
 ## AI agents (MCP)
 
 Webstudio's MCP server lets an AI agent (Claude Code, Codex, Cursor, VS Code…) read and edit your projects. It runs through the Webstudio CLI, and **the CLI must come from the same version as your builder**: the public `webstudio` CLI on npm follows upstream Webstudio, and as soon as its API contract differs from your instance, every MCP write is refused (reads keep working).
@@ -525,6 +538,8 @@ Notes:
 | `PUBLISH_LOG_RETENTION` | - | `5` | Publish logs kept per domain |
 | `BACKUP_RETENTION` | - | `5` | Published builds kept per project; older ones keep metadata only. `0` = unlimited |
 | `ASSET_TRASH_CLEANUP` | - | `on` | Daily erasure of assets and projects deleted for more than 30 days. `dry-run` only logs what would be erased, `off` disables it |
+| `MARKETPLACE_SHARING` | - | `instance` | Who can use the [marketplace](#marketplace) of this instance: `off`, `instance` (its users) or `public` (other instances too) |
+| `MARKETPLACE_USER_SOURCES` | - | `on` | `off` lets only the admin choose the other instances whose marketplace is followed |
 | `BUILDER_IMAGE` | - | `ghcr.io/webstudio-community/builder:latest` | Docker image of the builder and the publisher |
 
 ---
