@@ -508,3 +508,5 @@ Notes:
 
 - [webstudio-fork](https://github.com/webstudio-community/webstudio-fork): builder with self-hosting patches, Docker image CI
 - [webstudio-publisher](https://github.com/webstudio-community/webstudio-publisher): publisher service source and Docker image CI
+
+To contribute, read [CONTRIBUTING.md](./CONTRIBUTING.md).

@@ -1,0 +1,13 @@
+name: Contribution check
+
+on:
+  # Needed to comment on PRs from forks; the called workflow never runs their code.
+  pull_request_target:
+    types: [opened, edited, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  contribution:
+    uses: webstudio-community/webstudio-fork/.github/workflows/contribution-check.yml@develop
